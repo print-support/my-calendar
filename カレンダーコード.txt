@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="ja" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>モダンカレンダーアプリ</title>
+    <!-- ホーム画面追加（PWA・Webアプリ風表示）用設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Calendar">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#2563eb">
+    <link id="appFaviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' fill='url(%23g)'/%3E%3Crect x='86' y='104' width='340' height='324' rx='54' fill='%23ffffff'/%3E%3Cpath d='M140 104h232a54 54 0 0 1 54 54v38H86v-38a54 54 0 0 1 54-54z' fill='%23f43f5e'/%3E%3Crect x='164' y='74' width='30' height='68' rx='15' fill='%23f8fafc'/%3E%3Crect x='318' y='74' width='30' height='68' rx='15' fill='%23f8fafc'/%3E%3Ccircle cx='158' cy='250' r='17' fill='%23cbd5e1'/%3E%3Ccircle cx='256' cy='250' r='17' fill='%23cbd5e1'/%3E%3Ccircle cx='354' cy='250' r='17' fill='%23cbd5e1'/%3E%3Ccircle cx='158' cy='316' r='17' fill='%23cbd5e1'/%3E%3Ccircle cx='256' cy='316' r='28' fill='%232563eb'/%3E%3Cpath d='M245 317l8 8 15-17' fill='none' stroke='%23ffffff' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='354' cy='316' r='17' fill='%23cbd5e1'/%3E%3Ccircle cx='158' cy='382' r='17' fill='%23cbd5e1'/%3E%3Ccircle cx='256' cy='382' r='17' fill='%23cbd5e1'/%3E%3Ccircle cx='354' cy='382' r='17' fill='%23cbd5e1'/%3E%3C/svg%3E">
+    <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="512x512" href="">
+    <link id="appManifestLink" rel="manifest" href="">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind 設定 -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* スクロールバーのカスタマイズ */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.7);
+        }
+
+        /* ドラッグ＆ドロップ時の視覚フィードバック */
+        .event-dragging {
+            opacity: 0.45;
+            transform: scale(0.98);
+        }
+        .drop-target-active {
+            background-color: rgba(59, 130, 246, 0.14) !important;
+            box-shadow: inset 0 0 0 2px #3b82f6 !important;
+        }
+        .dark .drop-target-active {
+            background-color: rgba(59, 130, 246, 0.25) !important;
+        }
+
+        /* トースト通知アニメーション */
+        @keyframes toastSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .toast-enter {
+            animation: toastSlideIn 0.22s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-200">
+
+    <!-- ==================== ヘッダー ==================== -->
+    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                
+                <!-- 左側：アプリロゴ・タイトル -->
+                <div class="flex items-center gap-2.5 order-1">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shadow-blue-600/25">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">Calendar</h1>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block leading-none">スケジュール管理</p>
+                    </div>
+                </div>
+
+                <!-- 中央：月切り替えコントロール -->
+                <div class="flex items-center gap-1 sm:gap-2 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center">
+                    <button id="prevMonthBtn" aria-label="前の月へ" class="p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                    </button>
+                    
+                    <div class="flex items-center gap-2 px-2">
+                        <h2 id="currentMonthLabel" class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 min-w-[110px] text-center select-none">
+                            <!-- JSで動的に挿入 -->
+                        </h2>
+                        <button id="todayBtn" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-sm border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all active:scale-95">
+                            今日
+                        </button>
+                    </div>
+
+                    <button id="nextMonthBtn" aria-label="次の月へ" class="p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- 右側：検索、ダークモード切替、新規追加ボタン -->
+                <div class="flex items-center gap-2 order-2 sm:order-3">
+                    <!-- 検索ボックス（デスクトップでは表示、モバイルではアイコンまたは幅調整） -->
+                    <div class="relative hidden md:block">
+                        <input type="text" id="searchInput" placeholder="予定を検索..." 
+                            class="w-44 lg:w-56 pl-9 pr-8 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all placeholder:text-slate-400">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- ダークモード切替ボタン -->
+                    <button id="themeToggleBtn" aria-label="テーマを切り替え" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                        <!-- 月アイコン（ライトモード時表示） -->
+                        <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                        </svg>
+                        <!-- 太陽アイコン（ダークモード時表示） -->
+                        <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                        </svg>
+                    </button>
+
+                    <!-- 予定を追加ボタン -->
+                    <button id="openAddModalBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm shadow-blue-600/20 transition-all active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        <span class="hidden sm:inline">予定を追加</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- モバイル用検索バー -->
+            <div class="mt-2.5 md:hidden relative">
+                <input type="text" id="mobileSearchInput" placeholder="予定を検索..." 
+                    class="w-full pl-9 pr-8 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all placeholder:text-slate-400">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                <button id="mobileClearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== メインコンテンツ ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- 左側：カレンダー本体（デスクトップでは8〜9カラム） -->
+            <section class="lg:col-span-8 xl:col-span-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                <!-- 操作ヒントバー（デスクトップ向け） -->
+                <div class="hidden sm:flex items-center justify-between px-4 py-1.5 bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span class="flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        ヒント：予定を別の日付へドラッグ＆ドロップすると日程を変更できます（ダブルクリックで新規追加）
+                    </span>
+                </div>
+                <!-- 曜日ヘッダー -->
+                <div class="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                    <div class="py-2.5 text-center text-xs font-semibold text-rose-500 dark:text-rose-400">日</div>
+                    <div class="py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">月</div>
+                    <div class="py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">火</div>
+                    <div class="py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">水</div>
+                    <div class="py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">木</div>
+                    <div class="py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">金</div>
+                    <div class="py-2.5 text-center text-xs font-semibold text-blue-500 dark:text-blue-400">土</div>
+                </div>
+
+                <!-- 日付グリッド（JavaScriptで動的に生成） -->
+                <div id="calendarGrid" class="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-800/80 border-b border-slate-100 dark:border-slate-800/80">
+                    <!-- JSでセルを挿入 -->
+                </div>
+            </section>
+
+            <!-- 右側：選択日の詳細パネル ＆ 検索結果パネル -->
+            <aside class="lg:col-span-4 xl:col-span-4 space-y-5">
+                <!-- 検索結果パネル（検索入力時のみ表示） -->
+                <div id="searchResultsPanel" class="hidden bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                            検索結果
+                        </h3>
+                        <span id="searchCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">0件</span>
+                    </div>
+                    <div id="searchResultsList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        <!-- 検索結果をJSで挿入 -->
+                    </div>
+                </div>
+
+                <!-- 選択日の詳細パネル / 全予定一覧パネル（タブ切替） -->
+                <div id="dayDetailsPanel" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-5">
+                    <!-- パネル切り替えタブ -->
+                    <div class="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+                        <button type="button" id="tabSelectedDayBtn" class="py-1.5 px-3 text-xs font-semibold rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">
+                            選択日の予定
+                        </button>
+                        <button type="button" id="tabAllEventsBtn" class="py-1.5 px-3 text-xs font-semibold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all flex items-center justify-center gap-1.5">
+                            <span>すべての予定</span>
+                            <span id="allEventsCountBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">0</span>
+                        </button>
+                    </div>
+
+                    <!-- タブ1：選択日の予定ビュー -->
+                    <div id="selectedDayView">
+                        <!-- 選択日ヘッダー -->
+                        <div class="flex items-start justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 id="selectedDateTitle" class="text-lg font-bold text-slate-900 dark:text-white">
+                                        <!-- 例: 12月11日 (金) -->
+                                    </h3>
+                                    <span id="selectedDateTodayBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">
+                                        今日
+                                    </span>
+                                </div>
+                                <p id="selectedDateSub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    <!-- 例: 2026年 • 祝日名など -->
+                                </p>
+                            </div>
+                            <button id="addEventForSelectedBtn" class="p-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors" title="この日に予定を追加">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- 予定リスト -->
+                        <div id="selectedDateEventsList" class="mt-4 space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                            <!-- JavaScriptで予定カードを生成 -->
+                        </div>
+                    </div>
+
+                    <!-- タブ2：すべての予定一覧ビュー -->
+                    <div id="allEventsView" class="hidden">
+                        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+                                <button type="button" id="filterAllBtn" class="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm transition-all">
+                                    すべて
+                                </button>
+                                <button type="button" id="filterUpcomingBtn" class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all">
+                                    今日以降
+                                </button>
+                            </div>
+                            <span id="allEventsFilteredCount" class="text-xs text-slate-500 dark:text-slate-400">0件</span>
+                        </div>
+                        <div id="allEventsList" class="mt-3 space-y-2.5 max-h-[450px] overflow-y-auto pr-1">
+                            <!-- JavaScriptで全予定カードを生成 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- カテゴリ凡例カード -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-4">
+                    <h4 class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">カテゴリ凡例</h4>
+                    <div class="flex flex-wrap gap-2">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
+                            <span class="w-2 h-2 rounded-full bg-blue-500"></span>仕事
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>プライベート
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60">
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span>重要
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
+                            <span class="w-2 h-2 rounded-full bg-amber-500"></span>イベント
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/60">
+                            <span class="w-2 h-2 rounded-full bg-purple-500"></span>その他
+                        </span>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- ==================== 予定追加・編集モーダル ==================== -->
+    <div id="eventModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm transition-opacity">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden transform transition-all">
+            <!-- モーダルヘッダー -->
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-900 dark:text-white">新しい予定</h3>
+                <button id="closeModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- フォーム本体 -->
+            <form id="eventForm" class="p-6 space-y-4 overflow-y-auto">
+                <input type="hidden" id="eventIdInput">
+
+                <!-- タイトル -->
+                <div>
+                    <label for="eventTitleInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">タイトル <span class="text-rose-500">*</span></label>
+                    <input type="text" id="eventTitleInput" required maxlength="60" placeholder="例：チームミーティング、出張、美容室など"
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all">
+                </div>
+
+                <!-- 開始日・終了日（複数日対応） -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="eventDateInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">開始日 <span class="text-rose-500">*</span></label>
+                        <input type="date" id="eventDateInput" required
+                            class="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all">
+                    </div>
+                    <div>
+                        <label for="eventEndDateInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">終了日</label>
+                        <input type="date" id="eventEndDateInput"
+                            class="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all">
+                    </div>
+                </div>
+
+                <!-- 終日設定 -->
+                <div class="flex items-center justify-between">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" id="eventAllDayInput" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-600 dark:bg-slate-800">
+                        <span class="text-sm font-medium text-slate-700 dark:text-slate-300">終日</span>
+                    </label>
+                    <span id="multiDayHint" class="hidden text-[11px] font-medium text-blue-600 dark:text-blue-400">複数日設定中</span>
+                </div>
+
+                <!-- 時間設定 -->
+                <div id="timeInputsContainer" class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="eventStartTimeInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">開始時間</label>
+                        <input type="time" id="eventStartTimeInput" value="10:00"
+                            class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all">
+                    </div>
+                    <div>
+                        <label for="eventEndTimeInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">終了時間</label>
+                        <input type="time" id="eventEndTimeInput" value="11:00"
+                            class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all">
+                    </div>
+                </div>
+
+                <!-- 繰り返し設定 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="eventRepeatInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">繰り返し</label>
+                        <select id="eventRepeatInput"
+                            class="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all">
+                            <option value="none">繰り返さない</option>
+                            <option value="daily">毎日</option>
+                            <option value="weekly">毎週</option>
+                            <option value="monthly">毎月</option>
+                            <option value="yearly">毎年</option>
+                        </select>
+                    </div>
+                    <div id="repeatUntilContainer" class="opacity-40 pointer-events-none transition-opacity">
+                        <label for="eventRepeatUntilInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">繰り返し終了日（任意）</label>
+                        <input type="date" id="eventRepeatUntilInput"
+                            class="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all">
+                    </div>
+                </div>
+
+                <!-- カテゴリ選択 -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">カテゴリ</label>
+                    <div class="grid grid-cols-5 gap-2" id="categorySelector">
+                        <!-- ラジオボタン形式でカテゴリを選択 -->
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="work" class="peer sr-only" checked>
+                            <div class="py-2 text-center text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 peer-checked:bg-blue-500 peer-checked:text-white peer-checked:border-blue-500 transition-all">仕事</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="personal" class="peer sr-only">
+                            <div class="py-2 text-center text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 peer-checked:bg-emerald-500 peer-checked:text-white peer-checked:border-emerald-500 transition-all">私用</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="important" class="peer sr-only">
+                            <div class="py-2 text-center text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition-all">重要</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="event" class="peer sr-only">
+                            <div class="py-2 text-center text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition-all">行事</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="other" class="peer sr-only">
+                            <div class="py-2 text-center text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 peer-checked:bg-purple-500 peer-checked:text-white peer-checked:border-purple-500 transition-all">他</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- メモ -->
+                <div>
+                    <label for="eventMemoInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">メモ（任意）</label>
+                    <textarea id="eventMemoInput" rows="3" placeholder="場所や持ち物、詳細などを入力..."
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all resize-none"></textarea>
+                </div>
+
+                <!-- エラーメッセージ表示エリア -->
+                <p id="formErrorMsg" class="hidden text-xs font-medium text-rose-500 bg-rose-50 dark:bg-rose-950/50 px-3 py-2 rounded-lg"></p>
+
+                <!-- ボタンエリア -->
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                    <button type="button" id="cancelModalBtn" class="px-4 py-2.5 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 text-sm font-medium rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20 transition-all active:scale-95">
+                        保存する
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 削除確認モーダル ==================== -->
+    <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white mb-1.5">予定を削除しますか？</h3>
+            <p id="deleteTargetTitle" class="text-sm text-slate-500 dark:text-slate-400 mb-6 break-words">この操作は取り消せません。</p>
+            <div class="flex items-center justify-center gap-3">
+                <button id="cancelDeleteBtn" class="flex-1 px-4 py-2.5 text-sm font-medium rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                    キャンセル
+                </button>
+                <button id="confirmDeleteBtn" class="flex-1 px-4 py-2.5 text-sm font-medium rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm shadow-rose-600/20 transition-all active:scale-95">
+                    削除する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== トースト通知コンテナ ==================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== アプリケーションロジック ==================== -->
+    <script>
+        (function() {
+            'use strict';
+
+            // =========================================================================
+            // 定数・状態管理（localStorage自動保存対応）
+            // =========================================================================
+            const STORAGE_EVENTS_KEY = 'modern_calendar_events_v1';
+            const STORAGE_THEME_KEY = 'modern_calendar_theme_v1';
+
+            const WEEKDAYS_JP = ['日', '月', '火', '水', '木', '金', '土'];
+
+            const REPEAT_LABELS = {
+                none: '繰り返さない',
+                daily: '毎日',
+                weekly: '毎週',
+                monthly: '毎月',
+                yearly: '毎年'
+            };
+
+            const CATEGORY_STYLES = {
+                work: {
+                    label: '仕事',
+                    dot: 'bg-blue-500',
+                    badge: 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-200',
+                    bar: 'bg-blue-500 text-white shadow-sm',
+                    border: 'border-l-blue-500'
+                },
+                personal: {
+                    label: 'プライベート',
+                    dot: 'bg-emerald-500',
+                    badge: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-200',
+                    bar: 'bg-emerald-500 text-white shadow-sm',
+                    border: 'border-l-emerald-500'
+                },
+                important: {
+                    label: '重要',
+                    dot: 'bg-rose-500',
+                    badge: 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200',
+                    bar: 'bg-rose-500 text-white shadow-sm',
+                    border: 'border-l-rose-500'
+                },
+                event: {
+                    label: 'イベント',
+                    dot: 'bg-amber-500',
+                    badge: 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200',
+                    bar: 'bg-amber-500 text-white shadow-sm',
+                    border: 'border-l-amber-500'
+                },
+                other: {
+                    label: 'その他',
+                    dot: 'bg-purple-500',
+                    badge: 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-200',
+                    bar: 'bg-purple-500 text-white shadow-sm',
+                    border: 'border-l-purple-500'
+                }
+            };
+
+            // 青色のホーム画面用アイコン配色
+            const BLUE_ICON_PALETTE = {
+                bgStart: '#3b82f6',
+                bgEnd: '#4338ca',
+                header: '#f43f5e',
+                accent: '#2563eb'
+            };
+
+            const today = new Date();
+            const todayStr = formatDateKey(today.getFullYear(), today.getMonth() + 1, today.getDate());
+
+            function loadEventsFromStorage() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_EVENTS_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed)) return parsed;
+                    }
+                } catch (_) {
+                    // プライベートブラウジング等でlocalStorageが利用不可の場合はサンプルを使用
+                }
+                return createInitialSampleEvents(today);
+            }
+
+            function saveEventsToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_EVENTS_KEY, JSON.stringify(state.events));
+                } catch (_) {
+                    // 保存失敗時は無視してインメモリで動作継続
+                }
+            }
+
+            const state = {
+                currentYear: today.getFullYear(),
+                currentMonth: today.getMonth(), // 0-indexed (0 = 1月)
+                selectedDateStr: todayStr,
+                activePanelTab: 'day', // 'day' | 'all'
+                allEventsFilter: 'all', // 'all' | 'upcoming'
+                searchQuery: '',
+                pendingDeleteId: null,
+                dragState: null, // { eventId, sourceDateStr }
+                events: loadEventsFromStorage()
+            };
+
+            // 初期サンプルデータ生成（複数日予定・繰り返し予定を含む）
+            function createInitialSampleEvents(baseDate) {
+                const y = baseDate.getFullYear();
+                const m = baseDate.getMonth() + 1;
+                const d = baseDate.getDate();
+                const daysInMonth = new Date(y, m, 0).getDate();
+
+                const clampDay = (day) => Math.min(Math.max(1, day), daysInMonth);
+                const tripStartDay = clampDay(d + 2);
+                const tripEndDay = clampDay(tripStartDay + 2);
+
+                return [
+                    {
+                        id: generateId(),
+                        title: '定例ミーティング',
+                        date: formatDateKey(y, m, d),
+                        endDate: formatDateKey(y, m, d),
+                        allDay: false,
+                        startTime: '10:00',
+                        endTime: '11:00',
+                        repeat: 'weekly',
+                        repeatUntil: '',
+                        category: 'work',
+                        memo: '毎週の進捗確認とタスク整理。オンライン会議室A。'
+                    },
+                    {
+                        id: generateId(),
+                        title: '大阪出張・展示会',
+                        date: formatDateKey(y, m, tripStartDay),
+                        endDate: formatDateKey(y, m, tripEndDay),
+                        allDay: true,
+                        startTime: '',
+                        endTime: '',
+                        repeat: 'none',
+                        repeatUntil: '',
+                        category: 'important',
+                        memo: '新製品の展示会ブース対応。ホテル予約番号 #4821。'
+                    },
+                    {
+                        id: generateId(),
+                        title: '友人とランチ',
+                        date: formatDateKey(y, m, clampDay(d + 5)),
+                        endDate: formatDateKey(y, m, clampDay(d + 5)),
+                        allDay: false,
+                        startTime: '12:30',
+                        endTime: '14:00',
+                        repeat: 'none',
+                        repeatUntil: '',
+                        category: 'personal',
+                        memo: '駅前のカフェを予約済み。'
+                    },
+                    {
+                        id: generateId(),
+                        title: '健康診断',
+                        date: formatDateKey(y, m, clampDay(d > 5 ? d - 3 : d + 7)),
+                        endDate: formatDateKey(y, m, clampDay(d > 5 ? d - 3 : d + 7)),
+                        allDay: true,
+                        startTime: '',
+                        endTime: '',
+                        repeat: 'yearly',
+                        repeatUntil: '',
+                        category: 'event',
+                        memo: '前日の夜9時以降は絶食。問診票を忘れずに持参。'
+                    }
+                ];
+            }
+
+            // =========================================================================
+            // 日本の祝日計算ユーティリティ
+            // =========================================================================
+            const holidayCache = {};
+
+            /**
+             * 指定年の日本の祝日マップ（'YYYY-MM-DD' => '祝日名'）を返す
+             */
+            function getJapaneseHolidays(year) {
+                if (holidayCache[year]) return holidayCache[year];
+
+                const holidays = {};
+                const add = (m, d, name) => {
+                    holidays[formatDateKey(year, m, d)] = name;
+                };
+
+                // 第n月曜日の日付を求めるヘルパー
+                const getNthMonday = (m, n) => {
+                    const firstDayOfWeek = new Date(year, m - 1, 1).getDay();
+                    const offset = (1 - firstDayOfWeek + 7) % 7;
+                    return 1 + offset + (n - 1) * 7;
+                };
+
+                // 固定祝日
+                add(1, 1, '元日');
+                add(2, 11, '建国記念の日');
+                if (year >= 2020) add(2, 23, '天皇誕生日');
+                add(4, 29, '昭和の日');
+                add(5, 3, '憲法記念日');
+                add(5, 4, 'みどりの日');
+                add(5, 5, 'こどもの日');
+                if (year >= 2016) add(8, 11, '山の日');
+                add(11, 3, '文化の日');
+                add(11, 23, '勤労感謝の日');
+
+                // ハッピーマンデー
+                add(1, getNthMonday(1, 2), '成人の日');
+                add(7, getNthMonday(7, 3), '海の日');
+                add(9, getNthMonday(9, 3), '敬老の日');
+                add(10, getNthMonday(10, 2), 'スポーツの日');
+
+                // 春分の日・秋分の日（1980〜2099年の近似式）
+                if (year >= 1980 && year <= 2099) {
+                    const vernalDay = Math.floor(20.8431 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+                    const autumnalDay = Math.floor(23.2488 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+                    add(3, vernalDay, '春分の日');
+                    add(9, autumnalDay, '秋分の日');
+                }
+
+                // 振替休日の計算（祝日が日曜の場合、その後の最も近い平日を振替休日にする）
+                const baseKeys = Object.keys(holidays).sort();
+                for (const key of baseKeys) {
+                    const [y, m, d] = key.split('-').map(Number);
+                    const dateObj = new Date(y, m - 1, d);
+                    if (dateObj.getDay() === 0) {
+                        let nextDate = new Date(y, m - 1, d + 1);
+                        let nextKey = formatDateKey(nextDate.getFullYear(), nextDate.getMonth() + 1, nextDate.getDate());
+                        while (holidays[nextKey]) {
+                            nextDate.setDate(nextDate.getDate() + 1);
+                            nextKey = formatDateKey(nextDate.getFullYear(), nextDate.getMonth() + 1, nextDate.getDate());
+                        }
+                        if (nextDate.getFullYear() === year) {
+                            holidays[nextKey] = '振替休日';
+                        }
+                    }
+                }
+
+                // 国民の休日（祝日に挟まれた平日：主に9月の敬老の日と秋分の日の間）
+                const sepKeys = Object.keys(holidays).filter(k => k.startsWith(`${year}-09-`)).sort();
+                if (sepKeys.length >= 2) {
+                    for (let i = 0; i < sepKeys.length - 1; i++) {
+                        const d1 = Number(sepKeys[i].split('-')[2]);
+                        const d2 = Number(sepKeys[i + 1].split('-')[2]);
+                        if (d2 - d1 === 2) {
+                            const midKey = formatDateKey(year, 9, d1 + 1);
+                            const midDate = new Date(year, 8, d1 + 1);
+                            if (!holidays[midKey] && midDate.getDay() !== 0) {
+                                holidays[midKey] = '国民の休日';
+                            }
+                        }
+                    }
+                }
+
+                holidayCache[year] = holidays;
+                return holidays;
+            }
+
+            // =========================================================================
+            // ユーティリティ関数
+            // =========================================================================
+            function formatDateKey(year, month, day) {
+                const m = String(month).padStart(2, '0');
+                const d = String(day).padStart(2, '0');
+                return `${year}-${m}-${d}`;
+            }
+
+            function parseDateKey(dateStr) {
+                const [y, m, d] = dateStr.split('-').map(Number);
+                return new Date(y, m - 1, d);
+            }
+
+            function addDaysToDateKey(dateStr, days) {
+                const dt = parseDateKey(dateStr);
+                dt.setDate(dt.getDate() + days);
+                return formatDateKey(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+            }
+
+            function diffDaysBetweenKeys(startStr, endStr) {
+                const d1 = parseDateKey(startStr);
+                const d2 = parseDateKey(endStr);
+                return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+            }
+
+            function formatShortDate(dateStr) {
+                const [, m, d] = dateStr.split('-').map(Number);
+                return `${m}/${d}`;
+            }
+
+            function generateId() {
+                return 'ev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+            }
+
+            function escapeHtml(str) {
+                if (!str) return '';
+                return str
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            /**
+             * 予定オカレンスをソート（複数日・終日を先頭、開始日順、期間が長い順、時間順）
+             */
+            function sortOccurrences(occurrences) {
+                return [...occurrences].sort((a, b) => {
+                    if (a.isMultiDay && !b.isMultiDay) return -1;
+                    if (!a.isMultiDay && b.isMultiDay) return 1;
+                    if (a.occStart !== b.occStart) return a.occStart.localeCompare(b.occStart);
+                    if (a.spanDays !== b.spanDays) return b.spanDays - a.spanDays;
+                    if (a.event.allDay && !b.event.allDay) return -1;
+                    if (!a.event.allDay && b.event.allDay) return 1;
+                    if (a.event.startTime !== b.event.startTime) {
+                        return (a.event.startTime || '').localeCompare(b.event.startTime || '');
+                    }
+                    return a.event.title.localeCompare(b.event.title);
+                });
+            }
+
+            /**
+             * 指定された日付範囲 [rangeStartStr, rangeEndStr] に重なる全予定オカレンスを展開する
+             * （複数日予定および繰り返し予定をすべて解決）
+             */
+            function expandEventsForRange(events, rangeStartStr, rangeEndStr) {
+                const occurrences = [];
+
+                for (const ev of events) {
+                    const baseStart = ev.date;
+                    const baseEnd = ev.endDate && ev.endDate >= ev.date ? ev.endDate : ev.date;
+                    const spanDays = diffDaysBetweenKeys(baseStart, baseEnd);
+                    const isMultiDay = spanDays > 0;
+                    const repeat = ev.repeat || 'none';
+                    const isRecurring = repeat !== 'none';
+
+                    // 繰り返しなしの場合
+                    if (!isRecurring) {
+                        if (baseEnd >= rangeStartStr && baseStart <= rangeEndStr) {
+                            occurrences.push({
+                                event: ev,
+                                occStart: baseStart,
+                                occEnd: baseEnd,
+                                spanDays,
+                                isMultiDay,
+                                isRecurring: false
+                            });
+                        }
+                        continue;
+                    }
+
+                    // 繰り返しありの場合：表示範囲と交差し得る開始日候補を探索
+                    const effectiveEndLimit = (ev.repeatUntil && ev.repeatUntil < rangeEndStr)
+                        ? ev.repeatUntil
+                        : rangeEndStr;
+
+                    if (baseStart > effectiveEndLimit) continue;
+
+                    // 開始日候補の下限は「rangeStartStr - spanDays」と「baseStart」の遅い方
+                    const searchStartStr = addDaysToDateKey(rangeStartStr, -spanDays);
+                    const startBoundStr = searchStartStr > baseStart ? searchStartStr : baseStart;
+
+                    const baseDateObj = parseDateKey(baseStart);
+                    const startBoundObj = parseDateKey(startBoundStr);
+                    const endBoundObj = parseDateKey(effectiveEndLimit);
+
+                    if (repeat === 'daily') {
+                        let cursor = new Date(startBoundObj);
+                        while (cursor <= endBoundObj) {
+                            const occStart = formatDateKey(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate());
+                            const occEnd = addDaysToDateKey(occStart, spanDays);
+                            if (occEnd >= rangeStartStr && occStart <= rangeEndStr) {
+                                occurrences.push({ event: ev, occStart, occEnd, spanDays, isMultiDay, isRecurring: true });
+                            }
+                            cursor.setDate(cursor.getDate() + 1);
+                        }
+                    } else if (repeat === 'weekly') {
+                        const targetDow = baseDateObj.getDay();
+                        let cursor = new Date(startBoundObj);
+                        const diffDow = (targetDow - cursor.getDay() + 7) % 7;
+                        cursor.setDate(cursor.getDate() + diffDow);
+                        while (cursor <= endBoundObj) {
+                            const occStart = formatDateKey(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate());
+                            const occEnd = addDaysToDateKey(occStart, spanDays);
+                            if (occEnd >= rangeStartStr && occStart <= rangeEndStr) {
+                                occurrences.push({ event: ev, occStart, occEnd, spanDays, isMultiDay, isRecurring: true });
+                            }
+                            cursor.setDate(cursor.getDate() + 7);
+                        }
+                    } else if (repeat === 'monthly') {
+                        const targetDay = baseDateObj.getDate();
+                        let y = startBoundObj.getFullYear();
+                        let m = startBoundObj.getMonth(); // 0-indexed
+                        const endY = endBoundObj.getFullYear();
+                        const endM = endBoundObj.getMonth();
+
+                        while (y < endY || (y === endY && m <= endM)) {
+                            const daysInThisMonth = new Date(y, m + 1, 0).getDate();
+                            // 月末を超える日付（例: 31日設定の2月）はその月の末日に合わせる
+                            const actualDay = Math.min(targetDay, daysInThisMonth);
+                            const occStart = formatDateKey(y, m + 1, actualDay);
+                            if (occStart >= baseStart && occStart <= effectiveEndLimit) {
+                                const occEnd = addDaysToDateKey(occStart, spanDays);
+                                if (occEnd >= rangeStartStr && occStart <= rangeEndStr) {
+                                    occurrences.push({ event: ev, occStart, occEnd, spanDays, isMultiDay, isRecurring: true });
+                                }
+                            }
+                            m++;
+                            if (m > 11) {
+                                m = 0;
+                                y++;
+                            }
+                        }
+                    } else if (repeat === 'yearly') {
+                        const targetMonth = baseDateObj.getMonth(); // 0-indexed
+                        const targetDay = baseDateObj.getDate();
+                        const startY = startBoundObj.getFullYear();
+                        const endY = endBoundObj.getFullYear();
+
+                        for (let y = startY; y <= endY; y++) {
+                            const daysInTargetMonth = new Date(y, targetMonth + 1, 0).getDate();
+                            const actualDay = Math.min(targetDay, daysInTargetMonth);
+                            const occStart = formatDateKey(y, targetMonth + 1, actualDay);
+                            if (occStart >= baseStart && occStart <= effectiveEndLimit) {
+                                const occEnd = addDaysToDateKey(occStart, spanDays);
+                                if (occEnd >= rangeStartStr && occStart <= rangeEndStr) {
+                                    occurrences.push({ event: ev, occStart, occEnd, spanDays, isMultiDay, isRecurring: true });
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return sortOccurrences(occurrences);
+            }
+
+            /**
+             * 予定を別の日付へ移動する（ドラッグ＆ドロップ処理）
+             */
+            function moveEventByDelta(eventId, sourceDateStr, targetDateStr) {
+                if (!eventId || !sourceDateStr || !targetDateStr || sourceDateStr === targetDateStr) return;
+
+                const deltaDays = diffDaysBetweenKeys(sourceDateStr, targetDateStr);
+                if (deltaDays === 0) return;
+
+                const idx = state.events.findIndex(ev => ev.id === eventId);
+                if (idx === -1) return;
+
+                const ev = state.events[idx];
+                const newStart = addDaysToDateKey(ev.date, deltaDays);
+                const oldEnd = ev.endDate && ev.endDate >= ev.date ? ev.endDate : ev.date;
+                const newEnd = addDaysToDateKey(oldEnd, deltaDays);
+                const newRepeatUntil = ev.repeatUntil ? addDaysToDateKey(ev.repeatUntil, deltaDays) : '';
+
+                state.events[idx] = {
+                    ...ev,
+                    date: newStart,
+                    endDate: newEnd,
+                    repeatUntil: newRepeatUntil
+                };
+                saveEventsToStorage();
+
+                state.selectedDateStr = targetDateStr;
+                const [, m, d] = targetDateStr.split('-').map(Number);
+                const isRecurring = ev.repeat && ev.repeat !== 'none';
+                showToast(
+                    isRecurring
+                        ? `繰り返し予定「${ev.title}」の日程を移動しました`
+                        : `「${ev.title}」を ${m}月${d}日 へ移動しました`
+                );
+                renderAll();
+            }
+
+            // =========================================================================
+            // DOM要素の参照
+            // =========================================================================
+            const dom = {
+                currentMonthLabel: document.getElementById('currentMonthLabel'),
+                calendarGrid: document.getElementById('calendarGrid'),
+                prevMonthBtn: document.getElementById('prevMonthBtn'),
+                nextMonthBtn: document.getElementById('nextMonthBtn'),
+                todayBtn: document.getElementById('todayBtn'),
+                themeToggleBtn: document.getElementById('themeToggleBtn'),
+                openAddModalBtn: document.getElementById('openAddModalBtn'),
+                addEventForSelectedBtn: document.getElementById('addEventForSelectedBtn'),
+                
+                // 詳細パネル・タブ関連
+                tabSelectedDayBtn: document.getElementById('tabSelectedDayBtn'),
+                tabAllEventsBtn: document.getElementById('tabAllEventsBtn'),
+                allEventsCountBadge: document.getElementById('allEventsCountBadge'),
+                selectedDayView: document.getElementById('selectedDayView'),
+                allEventsView: document.getElementById('allEventsView'),
+                filterAllBtn: document.getElementById('filterAllBtn'),
+                filterUpcomingBtn: document.getElementById('filterUpcomingBtn'),
+                allEventsFilteredCount: document.getElementById('allEventsFilteredCount'),
+                allEventsList: document.getElementById('allEventsList'),
+                selectedDateTitle: document.getElementById('selectedDateTitle'),
+                selectedDateTodayBadge: document.getElementById('selectedDateTodayBadge'),
+                selectedDateSub: document.getElementById('selectedDateSub'),
+                selectedDateEventsList: document.getElementById('selectedDateEventsList'),
+
+                // 検索関連
+                searchInput: document.getElementById('searchInput'),
+                clearSearchBtn: document.getElementById('clearSearchBtn'),
+                mobileSearchInput: document.getElementById('mobileSearchInput'),
+                mobileClearSearchBtn: document.getElementById('mobileClearSearchBtn'),
+                searchResultsPanel: document.getElementById('searchResultsPanel'),
+                searchCountBadge: document.getElementById('searchCountBadge'),
+                searchResultsList: document.getElementById('searchResultsList'),
+
+                // 予定追加・編集モーダル
+                eventModal: document.getElementById('eventModal'),
+                modalTitle: document.getElementById('modalTitle'),
+                closeModalBtn: document.getElementById('closeModalBtn'),
+                cancelModalBtn: document.getElementById('cancelModalBtn'),
+                eventForm: document.getElementById('eventForm'),
+                eventIdInput: document.getElementById('eventIdInput'),
+                eventTitleInput: document.getElementById('eventTitleInput'),
+                eventDateInput: document.getElementById('eventDateInput'),
+                eventEndDateInput: document.getElementById('eventEndDateInput'),
+                multiDayHint: document.getElementById('multiDayHint'),
+                eventAllDayInput: document.getElementById('eventAllDayInput'),
+                timeInputsContainer: document.getElementById('timeInputsContainer'),
+                eventStartTimeInput: document.getElementById('eventStartTimeInput'),
+                eventEndTimeInput: document.getElementById('eventEndTimeInput'),
+                eventRepeatInput: document.getElementById('eventRepeatInput'),
+                repeatUntilContainer: document.getElementById('repeatUntilContainer'),
+                eventRepeatUntilInput: document.getElementById('eventRepeatUntilInput'),
+                eventMemoInput: document.getElementById('eventMemoInput'),
+                formErrorMsg: document.getElementById('formErrorMsg'),
+
+                // 削除確認モーダル
+                deleteConfirmModal: document.getElementById('deleteConfirmModal'),
+                deleteTargetTitle: document.getElementById('deleteTargetTitle'),
+                cancelDeleteBtn: document.getElementById('cancelDeleteBtn'),
+                confirmDeleteBtn: document.getElementById('confirmDeleteBtn'),
+
+                // トースト
+                toastContainer: document.getElementById('toastContainer')
+            };
+
+            // =========================================================================
+            // ホーム画面用アイコン（青色固定）の自動生成・適用
+            // =========================================================================
+            function drawRoundedRectPath(ctx, x, y, w, h, r) {
+                const radius = Math.min(r, w / 2, h / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + radius, y);
+                ctx.arcTo(x + w, y, x + w, y + h, radius);
+                ctx.arcTo(x + w, y + h, x, y + h, radius);
+                ctx.arcTo(x, y + h, x, y, radius);
+                ctx.arcTo(x, y, x + w, y, radius);
+                ctx.closePath();
+            }
+
+            /**
+             * 512×512pxの青色カレンダーアイコンをCanvasに描画し、
+             * iOS(apple-touch-icon)・Android(manifest)・ファビコンに自動適用する
+             */
+            function applyBlueAppIcon() {
+                try {
+                    const size = 512;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    const palette = BLUE_ICON_PALETTE;
+
+                    // 1. 背景グラデーション（ホーム画面の角丸マスクに対応するため全面塗り）
+                    const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+                    bgGrad.addColorStop(0, palette.bgStart);
+                    bgGrad.addColorStop(1, palette.bgEnd);
+                    ctx.fillStyle = bgGrad;
+                    ctx.fillRect(0, 0, size, size);
+
+                    // ほのかな光沢ハイライト
+                    const glowGrad = ctx.createRadialGradient(size * 0.25, size * 0.2, 20, size * 0.3, size * 0.25, size * 0.75);
+                    glowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+                    glowGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = glowGrad;
+                    ctx.fillRect(0, 0, size, size);
+
+                    // 2. カレンダー本体の白いカード（ドロップシャドウ付き）
+                    const cardX = 86;
+                    const cardY = 104;
+                    const cardW = 340;
+                    const cardH = 324;
+                    const cardR = 54;
+
+                    ctx.save();
+                    ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+                    ctx.shadowBlur = 32;
+                    ctx.shadowOffsetY = 14;
+                    drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardR);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.restore();
+
+                    // 3. カード上部のカラーヘッダー帯
+                    ctx.save();
+                    drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardR);
+                    ctx.clip();
+                    ctx.fillStyle = palette.header;
+                    ctx.fillRect(cardX, cardY, cardW, 92);
+                    ctx.restore();
+
+                    // 4. 上部リング（2本のピン）
+                    const pinW = 30;
+                    const pinH = 68;
+                    const pinY = 74;
+                    const pinPositions = [cardX + 78, cardX + cardW - 78 - pinW];
+                    for (const px of pinPositions) {
+                        ctx.beginPath();
+                        ctx.arc(px + pinW / 2, pinY + pinH - 4, 18, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+                        ctx.fill();
+
+                        drawRoundedRectPath(ctx, px, pinY, pinW, pinH, 15);
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fill();
+                    }
+
+                    // 5. カレンダー内の3×3ドットグリッド（中央を青色チェックで強調）
+                    const gridStartX = cardX + 72;
+                    const gridStartY = cardY + 146;
+                    const gapX = 98;
+                    const gapY = 66;
+
+                    for (let r = 0; r < 3; r++) {
+                        for (let c = 0; c < 3; c++) {
+                            const cx = gridStartX + c * gapX;
+                            const cy = gridStartY + r * gapY;
+                            if (r === 1 && c === 1) {
+                                ctx.beginPath();
+                                ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+                                ctx.fillStyle = palette.accent;
+                                ctx.fill();
+
+                                ctx.beginPath();
+                                ctx.moveTo(cx - 11, cy + 1);
+                                ctx.lineTo(cx - 3, cy + 9);
+                                ctx.lineTo(cx + 12, cy - 8);
+                                ctx.strokeStyle = '#ffffff';
+                                ctx.lineWidth = 6.5;
+                                ctx.lineCap = 'round';
+                                ctx.lineJoin = 'round';
+                                ctx.stroke();
+                            } else {
+                                ctx.beginPath();
+                                ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+                                ctx.fillStyle = '#cbd5e1';
+                                ctx.fill();
+                            }
+                        }
+                    }
+
+                    // PNGデータURLとして生成し、ホーム画面用アイコン＆ファビコンに設定
+                    const pngDataUrl = canvas.toDataURL('image/png');
+                    const appleLink = document.getElementById('appleTouchIconLink');
+                    if (appleLink) appleLink.href = pngDataUrl;
+
+                    const faviconLink = document.getElementById('appFaviconLink');
+                    if (faviconLink) {
+                        faviconLink.type = 'image/png';
+                        faviconLink.href = pngDataUrl;
+                    }
+
+                    // Android Chrome等のホーム画面追加用マニフェストも動的設定
+                    const manifestLink = document.getElementById('appManifestLink');
+                    if (manifestLink) {
+                        const manifestObj = {
+                            name: 'Calendar',
+                            short_name: 'Calendar',
+                            start_url: window.location.href,
+                            display: 'standalone',
+                            background_color: '#f8fafc',
+                            theme_color: '#2563eb',
+                            icons: [
+                                {
+                                    src: pngDataUrl,
+                                    sizes: '512x512',
+                                    type: 'image/png',
+                                    purpose: 'any maskable'
+                                }
+                            ]
+                        };
+                        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                        manifestLink.href = URL.createObjectURL(manifestBlob);
+                    }
+                } catch (_) {
+                    // Canvas非対応時はhead内の青色SVGアイコンにフォールバック
+                }
+            }
+
+            // =========================================================================
+            // 画面描画ロジック（カレンダー・詳細パネル・タブ・検索）
+            // =========================================================================
+
+            /**
+             * 1週間分の予定オカレンスに縦方向のレーン（スロット番号）を割り当てる
+             * 複数日にまたがる予定が同じ高さで横につながって見えるように調整する
+             */
+            function assignWeekEventSlots(weekDates, weekOccurrences) {
+                const maxSlots = 3; // 1セル内に表示する最大行数
+                const slotGrid = Array.from({ length: 7 }, () => []);
+                const overflowCounts = Array(7).fill(0);
+                const weekStart = weekDates[0];
+                const weekEnd = weekDates[6];
+
+                for (const occ of weekOccurrences) {
+                    const clampedStart = occ.occStart < weekStart ? weekStart : occ.occStart;
+                    const clampedEnd = occ.occEnd > weekEnd ? weekEnd : occ.occEnd;
+                    const startIdx = weekDates.indexOf(clampedStart);
+                    const endIdx = weekDates.indexOf(clampedEnd);
+                    if (startIdx === -1 || endIdx === -1) continue;
+
+                    // 空いている最小のスロット番号を探す
+                    let assignedSlot = -1;
+                    for (let s = 0; s < maxSlots; s++) {
+                        let isFree = true;
+                        for (let d = startIdx; d <= endIdx; d++) {
+                            if (slotGrid[d][s]) {
+                                isFree = false;
+                                break;
+                            }
+                        }
+                        if (isFree) {
+                            assignedSlot = s;
+                            break;
+                        }
+                    }
+
+                    if (assignedSlot !== -1) {
+                        for (let d = startIdx; d <= endIdx; d++) {
+                            slotGrid[d][assignedSlot] = {
+                                occ,
+                                isStartOfEvent: weekDates[d] === occ.occStart,
+                                isEndOfEvent: weekDates[d] === occ.occEnd,
+                                isWeekStart: d === startIdx,
+                                isWeekEnd: d === endIdx
+                            };
+                        }
+                    } else {
+                        for (let d = startIdx; d <= endIdx; d++) {
+                            overflowCounts[d]++;
+                        }
+                    }
+                }
+
+                return { slotGrid, overflowCounts, maxSlots };
+            }
+
+            /**
+             * 月間カレンダーグリッドを描画する
+             */
+            function renderCalendar() {
+                const year = state.currentYear;
+                const month = state.currentMonth; // 0-indexed
+                dom.currentMonthLabel.textContent = `${year}年 ${month + 1}月`;
+
+                const firstDayOfMonth = new Date(year, month, 1);
+                const startDayOfWeek = firstDayOfMonth.getDay(); // 0:日 〜 6:土
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const totalCells = Math.ceil((startDayOfWeek + daysInMonth) / 7) * 7;
+
+                // グリッドに表示する全日付（YYYY-MM-DD）を作成
+                const cellDates = [];
+                const startDate = new Date(year, month, 1 - startDayOfWeek);
+                for (let i = 0; i < totalCells; i++) {
+                    const dt = new Date(startDate);
+                    dt.setDate(startDate.getDate() + i);
+                    cellDates.push({
+                        dateObj: dt,
+                        dateStr: formatDateKey(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()),
+                        year: dt.getFullYear(),
+                        month: dt.getMonth(),
+                        day: dt.getDate(),
+                        dow: dt.getDay(),
+                        isCurrentMonth: dt.getMonth() === month
+                    });
+                }
+
+                // 表示範囲に関わる年の祝日マップを取得
+                const yearsInView = new Set(cellDates.map(c => c.year));
+                const holidaysMap = {};
+                yearsInView.forEach(y => Object.assign(holidaysMap, getJapaneseHolidays(y)));
+
+                // 表示範囲内の全予定オカレンスを展開
+                const rangeStart = cellDates[0].dateStr;
+                const rangeEnd = cellDates[cellDates.length - 1].dateStr;
+                const allOccurrences = expandEventsForRange(state.events, rangeStart, rangeEnd);
+
+                const fragment = document.createDocumentFragment();
+                const numWeeks = cellDates.length / 7;
+
+                for (let w = 0; w < numWeeks; w++) {
+                    const weekCells = cellDates.slice(w * 7, (w + 1) * 7);
+                    const weekDateKeys = weekCells.map(c => c.dateStr);
+                    const weekStart = weekDateKeys[0];
+                    const weekEnd = weekDateKeys[6];
+
+                    const weekOccurrences = allOccurrences.filter(
+                        occ => occ.occEnd >= weekStart && occ.occStart <= weekEnd
+                    );
+                    const { slotGrid, overflowCounts, maxSlots } = assignWeekEventSlots(weekDateKeys, weekOccurrences);
+
+                    weekCells.forEach((cellInfo, dayIdx) => {
+                        const { dateStr, day, dow, isCurrentMonth } = cellInfo;
+                        const isToday = dateStr === todayStr;
+                        const isSelected = dateStr === state.selectedDateStr;
+                        const holidayName = holidaysMap[dateStr] || '';
+
+                        const cell = document.createElement('div');
+                        cell.dataset.date = dateStr;
+                        cell.className = [
+                            'min-h-[82px] sm:min-h-[112px] p-1 sm:p-1.5 flex flex-col cursor-pointer transition-colors relative select-none',
+                            isCurrentMonth
+                                ? 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/50'
+                                : 'bg-slate-50/60 dark:bg-slate-950/40 text-slate-400 dark:text-slate-600 hover:bg-slate-100/60 dark:hover:bg-slate-900/60',
+                            isSelected ? 'ring-2 ring-inset ring-blue-500/80 bg-blue-50/30 dark:bg-blue-950/25 z-10' : ''
+                        ].join(' ');
+
+                        // 日付番号の色
+                        let dayNumColor = isCurrentMonth
+                            ? 'text-slate-700 dark:text-slate-200'
+                            : 'text-slate-400 dark:text-slate-600';
+                        if (holidayName || dow === 0) {
+                            dayNumColor = isCurrentMonth ? 'text-rose-500 dark:text-rose-400' : 'text-rose-300 dark:text-rose-800';
+                        } else if (dow === 6) {
+                            dayNumColor = isCurrentMonth ? 'text-blue-500 dark:text-blue-400' : 'text-blue-300 dark:text-blue-800';
+                        }
+
+                        // 日付ヘッダー行
+                        const headerRow = document.createElement('div');
+                        headerRow.className = 'flex items-center justify-between gap-0.5 mb-1 px-0.5';
+                        headerRow.innerHTML = `
+                            <span class="w-6 h-6 flex items-center justify-center text-xs font-semibold rounded-full shrink-0 ${
+                                isToday
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : dayNumColor
+                            }">${day}</span>
+                            ${holidayName ? `<span class="text-[10px] font-medium text-rose-500 dark:text-rose-400 truncate max-w-[68px] hidden sm:inline" title="${escapeHtml(holidayName)}">${escapeHtml(holidayName)}</span>` : ''}
+                        `;
+                        cell.appendChild(headerRow);
+
+                        // モバイル用：予定ドット表示
+                        const dayOccurrences = weekOccurrences.filter(
+                            occ => occ.occStart <= dateStr && occ.occEnd >= dateStr
+                        );
+                        if (dayOccurrences.length > 0 || holidayName) {
+                            const mobileDots = document.createElement('div');
+                            mobileDots.className = 'flex sm:hidden flex-wrap items-center justify-center gap-1 mt-auto pb-1';
+                            if (holidayName && dayOccurrences.length === 0) {
+                                mobileDots.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>`;
+                            } else {
+                                dayOccurrences.slice(0, 4).forEach(occ => {
+                                    const st = CATEGORY_STYLES[occ.event.category] || CATEGORY_STYLES.other;
+                                    const dot = document.createElement('span');
+                                    dot.className = `w-1.5 h-1.5 rounded-full ${st.dot}`;
+                                    mobileDots.appendChild(dot);
+                                });
+                                if (dayOccurrences.length > 4) {
+                                    const plus = document.createElement('span');
+                                    plus.className = 'text-[9px] font-bold text-slate-400 leading-none';
+                                    plus.textContent = '+';
+                                    mobileDots.appendChild(plus);
+                                }
+                            }
+                            cell.appendChild(mobileDots);
+                        }
+
+                        // デスクトップ用：スロット整列済み予定バー表示
+                        const slotsContainer = document.createElement('div');
+                        slotsContainer.className = 'hidden sm:flex flex-col gap-0.5 flex-1 min-w-0';
+
+                        const daySlots = slotGrid[dayIdx];
+                        for (let s = 0; s < maxSlots; s++) {
+                            const slotItem = daySlots[s];
+                            if (!slotItem) {
+                                // 下のスロットに予定がある場合のみ高さを揃えるためのプレースホルダーを置く
+                                const hasLowerSlot = daySlots.slice(s + 1).some(Boolean);
+                                if (hasLowerSlot) {
+                                    const spacer = document.createElement('div');
+                                    spacer.className = 'h-[20px]';
+                                    slotsContainer.appendChild(spacer);
+                                }
+                                continue;
+                            }
+
+                            const { occ, isStartOfEvent, isEndOfEvent, isWeekStart } = slotItem;
+                            const ev = occ.event;
+                            const style = CATEGORY_STYLES[ev.category] || CATEGORY_STYLES.other;
+
+                            const bar = document.createElement('div');
+                            bar.draggable = true;
+                            bar.title = `${ev.title}${ev.allDay ? ' (終日)' : (ev.startTime ? ' ' + ev.startTime : '')}`;
+
+                            if (occ.isMultiDay) {
+                                // 複数日予定の横長帯スタイル
+                                const roundLeft = isStartOfEvent ? 'rounded-l-md pl-1.5' : '-ml-1.5 pl-1.5';
+                                const roundRight = isEndOfEvent ? 'rounded-r-md pr-1.5' : '-mr-1.5 pr-1.5';
+                                bar.className = `h-[20px] flex items-center gap-1 text-[11px] font-medium truncate cursor-grab active:cursor-grabbing transition-opacity ${style.bar} ${roundLeft} ${roundRight}`;
+                                if (isStartOfEvent || isWeekStart) {
+                                    bar.innerHTML = `
+                                        ${occ.isRecurring ? '<span class="text-[10px] opacity-90 shrink-0">↻</span>' : ''}
+                                        <span class="truncate">${escapeHtml(ev.title)}</span>
+                                    `;
+                                } else {
+                                    bar.innerHTML = `<span class="opacity-0">.</span>`;
+                                }
+                            } else {
+                                // 単日予定バッジ
+                                bar.className = `h-[20px] px-1.5 rounded-md flex items-center gap-1 text-[11px] font-medium truncate cursor-grab active:cursor-grabbing transition-opacity ${style.badge}`;
+                                const timePrefix = (!ev.allDay && ev.startTime)
+                                    ? `<span class="text-[10px] opacity-75 shrink-0">${escapeHtml(ev.startTime)}</span>`
+                                    : '';
+                                bar.innerHTML = `
+                                    <span class="w-1.5 h-1.5 rounded-full ${style.dot} shrink-0"></span>
+                                    ${timePrefix}
+                                    ${occ.isRecurring ? '<span class="text-[10px] opacity-80 shrink-0">↻</span>' : ''}
+                                    <span class="truncate">${escapeHtml(ev.title)}</span>
+                                `;
+                            }
+
+                            // 予定バークリックで編集モーダルを開く
+                            bar.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                state.selectedDateStr = dateStr;
+                                openEventModal(ev);
+                            });
+
+                            // ドラッグ開始・終了
+                            bar.addEventListener('dragstart', (e) => {
+                                e.stopPropagation();
+                                state.dragState = { eventId: ev.id, sourceDateStr: dateStr };
+                                e.dataTransfer.effectAllowed = 'move';
+                                e.dataTransfer.setData('text/plain', ev.id);
+                                bar.classList.add('event-dragging');
+                            });
+                            bar.addEventListener('dragend', () => {
+                                bar.classList.remove('event-dragging');
+                                state.dragState = null;
+                                dom.calendarGrid.querySelectorAll('.drop-target-active').forEach(el => {
+                                    el.classList.remove('drop-target-active');
+                                });
+                            });
+
+                            slotsContainer.appendChild(bar);
+                        }
+
+                        // 表示しきれない予定がある場合の「+N件」
+                        if (overflowCounts[dayIdx] > 0) {
+                            const more = document.createElement('div');
+                            more.className = 'text-[10px] font-semibold text-slate-500 dark:text-slate-400 pl-1 mt-0.5';
+                            more.textContent = `他 ${overflowCounts[dayIdx]}件`;
+                            slotsContainer.appendChild(more);
+                        }
+
+                        cell.appendChild(slotsContainer);
+
+                        // セルクリックで日付選択
+                        cell.addEventListener('click', () => {
+                            state.selectedDateStr = dateStr;
+                            if (!isCurrentMonth) {
+                                state.currentYear = cellInfo.year;
+                                state.currentMonth = cellInfo.month;
+                            }
+                            renderAll();
+                        });
+
+                        // セルダブルクリックで新規予定追加
+                        cell.addEventListener('dblclick', () => {
+                            state.selectedDateStr = dateStr;
+                            openEventModal(null, dateStr);
+                        });
+
+                        // ドロップ受け入れ処理
+                        cell.addEventListener('dragover', (e) => {
+                            if (!state.dragState) return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            cell.classList.add('drop-target-active');
+                        });
+                        cell.addEventListener('dragleave', () => {
+                            cell.classList.remove('drop-target-active');
+                        });
+                        cell.addEventListener('drop', (e) => {
+                            e.preventDefault();
+                            cell.classList.remove('drop-target-active');
+                            if (state.dragState) {
+                                const { eventId, sourceDateStr } = state.dragState;
+                                state.dragState = null;
+                                moveEventByDelta(eventId, sourceDateStr, dateStr);
+                            }
+                        });
+
+                        fragment.appendChild(cell);
+                    });
+                }
+
+                dom.calendarGrid.innerHTML = '';
+                dom.calendarGrid.appendChild(fragment);
+            }
+
+            /**
+             * 右側パネルの「選択日の予定」を描画する
+             */
+            function renderSelectedDatePanel() {
+                const dateStr = state.selectedDateStr;
+                const [y, m, d] = dateStr.split('-').map(Number);
+                const dateObj = new Date(y, m - 1, d);
+                const dow = WEEKDAYS_JP[dateObj.getDay()];
+                const holidays = getJapaneseHolidays(y);
+                const holidayName = holidays[dateStr] || '';
+
+                dom.selectedDateTitle.textContent = `${m}月${d}日 (${dow})`;
+                dom.selectedDateTodayBadge.classList.toggle('hidden', dateStr !== todayStr);
+                dom.selectedDateSub.textContent = holidayName ? `${y}年 • ${holidayName}` : `${y}年`;
+
+                const dayOccurrences = expandEventsForRange(state.events, dateStr, dateStr);
+
+                if (dayOccurrences.length === 0) {
+                    dom.selectedDateEventsList.innerHTML = `
+                        <div class="py-10 text-center">
+                            <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                            </div>
+                            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">この日の予定はありません</p>
+                            <button type="button" id="emptyDayAddBtn" class="mt-3 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                                + 予定を追加する
+                            </button>
+                        </div>
+                    `;
+                    const emptyBtn = document.getElementById('emptyDayAddBtn');
+                    if (emptyBtn) {
+                        emptyBtn.addEventListener('click', () => openEventModal(null, dateStr));
+                    }
+                    return;
+                }
+
+                const fragment = document.createDocumentFragment();
+                for (const occ of dayOccurrences) {
+                    const ev = occ.event;
+                    const style = CATEGORY_STYLES[ev.category] || CATEGORY_STYLES.other;
+                    const timeText = ev.allDay
+                        ? '終日'
+                        : `${ev.startTime || '--:--'}${ev.endTime ? ' - ' + ev.endTime : ''}`;
+                    const rangeBadge = occ.isMultiDay
+                        ? `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${formatShortDate(occ.occStart)} 〜 ${formatShortDate(occ.occEnd)}</span>`
+                        : '';
+                    const repeatBadge = occ.isRecurring
+                        ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
+                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            ${REPEAT_LABELS[ev.repeat]}
+                           </span>`
+                        : '';
+
+                    const card = document.createElement('div');
+                    card.className = `p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 border-l-4 ${style.border}`;
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${style.badge}">${style.label}</span>
+                                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(timeText)}</span>
+                                    ${rangeBadge}
+                                    ${repeatBadge}
+                                </div>
+                                <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 break-words">${escapeHtml(ev.title)}</h4>
+                                ${ev.memo ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 whitespace-pre-wrap break-words">${escapeHtml(ev.memo)}</p>` : ''}
+                            </div>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button type="button" class="edit-btn p-1.5 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-700 transition-colors" title="編集">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                    </svg>
+                                </button>
+                                <button type="button" class="delete-btn p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-700 transition-colors" title="削除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+
+                    card.querySelector('.edit-btn').addEventListener('click', () => openEventModal(ev));
+                    card.querySelector('.delete-btn').addEventListener('click', () => openDeleteConfirmModal(ev));
+                    fragment.appendChild(card);
+                }
+
+                dom.selectedDateEventsList.innerHTML = '';
+                dom.selectedDateEventsList.appendChild(fragment);
+            }
+
+            /**
+             * 右側パネルのタブ・フィルタボタンの表示状態を更新する
+             */
+            function updatePanelTabsUI() {
+                const isDayTab = state.activePanelTab === 'day';
+                const activeTabCls = ['bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm'];
+                const inactiveTabCls = ['text-slate-500', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-200'];
+
+                dom.tabSelectedDayBtn.classList.remove(...activeTabCls, ...inactiveTabCls);
+                dom.tabAllEventsBtn.classList.remove(...activeTabCls, ...inactiveTabCls);
+
+                if (isDayTab) {
+                    dom.tabSelectedDayBtn.classList.add(...activeTabCls);
+                    dom.tabAllEventsBtn.classList.add(...inactiveTabCls);
+                    dom.selectedDayView.classList.remove('hidden');
+                    dom.allEventsView.classList.add('hidden');
+                } else {
+                    dom.tabAllEventsBtn.classList.add(...activeTabCls);
+                    dom.tabSelectedDayBtn.classList.add(...inactiveTabCls);
+                    dom.selectedDayView.classList.add('hidden');
+                    dom.allEventsView.classList.remove('hidden');
+                }
+
+                const isAllFilter = state.allEventsFilter === 'all';
+                dom.filterAllBtn.classList.remove(...activeTabCls, ...inactiveTabCls);
+                dom.filterUpcomingBtn.classList.remove(...activeTabCls, ...inactiveTabCls);
+                if (isAllFilter) {
+                    dom.filterAllBtn.classList.add(...activeTabCls);
+                    dom.filterUpcomingBtn.classList.add(...inactiveTabCls);
+                } else {
+                    dom.filterUpcomingBtn.classList.add(...activeTabCls);
+                    dom.filterAllBtn.classList.add(...inactiveTabCls);
+                }
+            }
+
+            /**
+             * キーワード検索結果パネルを描画する
+             */
+            function renderSearchResults() {
+                const query = state.searchQuery.trim().toLowerCase();
+                if (!query) {
+                    dom.searchResultsPanel.classList.add('hidden');
+                    return;
+                }
+
+                dom.searchResultsPanel.classList.remove('hidden');
+                const matched = state.events
+                    .filter(ev => {
+                        const catLabel = (CATEGORY_STYLES[ev.category]?.label || '').toLowerCase();
+                        return (
+                            ev.title.toLowerCase().includes(query) ||
+                            (ev.memo && ev.memo.toLowerCase().includes(query)) ||
+                            catLabel.includes(query)
+                        );
+                    })
+                    .sort((a, b) => a.date.localeCompare(b.date));
+
+                dom.searchCountBadge.textContent = `${matched.length}件`;
+
+                if (matched.length === 0) {
+                    dom.searchResultsList.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-4">一致する予定が見つかりませんでした</p>`;
+                    return;
+                }
+
+                const fragment = document.createDocumentFragment();
+                for (const ev of matched) {
+                    const style = CATEGORY_STYLES[ev.category] || CATEGORY_STYLES.other;
+                    const [y, m, d] = ev.date.split('-').map(Number);
+
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = `w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 border-l-4 ${style.border} transition-colors`;
+                    item.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 mb-0.5">
+                            <span class="text-[11px] font-semibold text-blue-600 dark:text-blue-400">${y}年${m}月${d}日</span>
+                            <span class="text-[10px] font-medium px-1.5 py-0.5 rounded ${style.badge}">${style.label}</span>
+                        </div>
+                        <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(ev.title)}</div>
+                    `;
+                    item.addEventListener('click', () => {
+                        state.currentYear = y;
+                        state.currentMonth = m - 1;
+                        state.selectedDateStr = ev.date;
+                        state.activePanelTab = 'day';
+                        renderAll();
+                    });
+                    fragment.appendChild(item);
+                }
+
+                dom.searchResultsList.innerHTML = '';
+                dom.searchResultsList.appendChild(fragment);
+            }
+
+            /**
+             * 登録されているすべての予定一覧を描画
+             */
+            function renderAllEventsList() {
+                dom.allEventsCountBadge.textContent = String(state.events.length);
+
+                let list = [...state.events];
+                if (state.allEventsFilter === 'upcoming') {
+                    list = list.filter(ev => {
+                        const effectiveEnd = ev.endDate && ev.endDate >= ev.date ? ev.endDate : ev.date;
+                        const isRecurring = ev.repeat && ev.repeat !== 'none';
+                        if (isRecurring) {
+                            return !ev.repeatUntil || ev.repeatUntil >= todayStr;
+                        }
+                        return effectiveEnd >= todayStr;
+                    });
+                }
+
+                // 開始日 → 終日優先 → 開始時間 → タイトル順でソート
+                list.sort((a, b) => {
+                    if (a.date !== b.date) return a.date.localeCompare(b.date);
+                    if (a.allDay && !b.allDay) return -1;
+                    if (!a.allDay && b.allDay) return 1;
+                    if (a.startTime !== b.startTime) return (a.startTime || '').localeCompare(b.startTime || '');
+                    return a.title.localeCompare(b.title);
+                });
+
+                dom.allEventsFilteredCount.textContent = `${list.length}件`;
+
+                if (list.length === 0) {
+                    dom.allEventsList.innerHTML = `
+                        <div class="py-10 text-center">
+                            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">
+                                ${state.allEventsFilter === 'upcoming' ? '今日以降の予定はありません' : '登録されている予定はありません'}
+                            </p>
+                            <button type="button" id="emptyAllAddBtn" class="mt-3 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                                + 新しい予定を追加する
+                            </button>
+                        </div>
+                    `;
+                    const emptyAllAddBtn = document.getElementById('emptyAllAddBtn');
+                    if (emptyAllAddBtn) {
+                        emptyAllAddBtn.addEventListener('click', () => openEventModal(null, state.selectedDateStr));
+                    }
+                    return;
+                }
+
+                const fragment = document.createDocumentFragment();
+                for (const ev of list) {
+                    const style = CATEGORY_STYLES[ev.category] || CATEGORY_STYLES.other;
+                    const [y, m, d] = ev.date.split('-').map(Number);
+                    const dow = WEEKDAYS_JP[new Date(y, m - 1, d).getDay()];
+                    const hasRange = ev.endDate && ev.endDate > ev.date;
+                    const dateLabel = hasRange
+                        ? `${y}年${m}月${d}日(${dow}) 〜 ${formatShortDate(ev.endDate)}`
+                        : `${y}年${m}月${d}日(${dow})`;
+
+                    const timeText = ev.allDay
+                        ? '終日'
+                        : `${ev.startTime || '--:--'}${ev.endTime ? ' - ' + ev.endTime : ''}`;
+
+                    const repeatBadge = (ev.repeat && ev.repeat !== 'none')
+                        ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
+                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            ${REPEAT_LABELS[ev.repeat]}
+                           </span>`
+                        : '';
+
+                    const card = document.createElement('div');
+                    card.className = `p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 border-l-4 ${style.border} transition-all cursor-pointer`;
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mb-1">${dateLabel}</div>
+                                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${style.badge}">${style.label}</span>
+                                    <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(timeText)}</span>
+                                    ${repeatBadge}
+                                </div>
+                                <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 break-words">${escapeHtml(ev.title)}</h4>
+                                ${ev.memo ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 break-words">${escapeHtml(ev.memo)}</p>` : ''}
+                            </div>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button type="button" class="edit-btn p-1.5 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-700 transition-colors" title="編集">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                    </svg>
+                                </button>
+                                <button type="button" class="delete-btn p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-700 transition-colors" title="削除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+
+                    // カードクリックでカレンダーをその日付へ移動
+                    card.addEventListener('click', () => {
+                        state.currentYear = y;
+                        state.currentMonth = m - 1;
+                        state.selectedDateStr = ev.date;
+                        renderAll();
+                    });
+
+                    card.querySelector('.edit-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openEventModal(ev);
+                    });
+                    card.querySelector('.delete-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openDeleteConfirmModal(ev);
+                    });
+
+                    fragment.appendChild(card);
+                }
+
+                dom.allEventsList.innerHTML = '';
+                dom.allEventsList.appendChild(fragment);
+            }
+
+            /**
+             * カレンダー・詳細パネル・全予定一覧・検索結果をまとめて再描画
+             */
+            function renderAll() {
+                renderCalendar();
+                renderSelectedDatePanel();
+                renderAllEventsList();
+                updatePanelTabsUI();
+                renderSearchResults();
+            }
+
+            // =========================================================================
+            // モーダル制御
+            // =========================================================================
+
+            /**
+             * 予定追加・編集モーダルを開く
+             * @param {Object|null} eventObj - 編集時はイベントオブジェクト、新規時はnull
+             * @param {string} defaultDate - 新規時の初期日付（YYYY-MM-DD）
+             */
+            function openEventModal(eventObj = null, defaultDate = state.selectedDateStr) {
+                dom.formErrorMsg.classList.add('hidden');
+                dom.formErrorMsg.textContent = '';
+
+                if (eventObj) {
+                    // 編集モード
+                    dom.modalTitle.textContent = '予定を編集';
+                    dom.eventIdInput.value = eventObj.id;
+                    dom.eventTitleInput.value = eventObj.title;
+                    dom.eventDateInput.value = eventObj.date;
+                    dom.eventEndDateInput.value = eventObj.endDate || eventObj.date;
+                    dom.eventAllDayInput.checked = Boolean(eventObj.allDay);
+                    dom.eventStartTimeInput.value = eventObj.startTime || '10:00';
+                    dom.eventEndTimeInput.value = eventObj.endTime || '11:00';
+                    dom.eventRepeatInput.value = eventObj.repeat || 'none';
+                    dom.eventRepeatUntilInput.value = eventObj.repeatUntil || '';
+                    dom.eventMemoInput.value = eventObj.memo || '';
+
+                    const radio = dom.eventForm.querySelector(`input[name="category"][value="${eventObj.category}"]`);
+                    if (radio) radio.checked = true;
+                } else {
+                    // 新規作成モード
+                    dom.modalTitle.textContent = '新しい予定';
+                    dom.eventForm.reset();
+                    dom.eventIdInput.value = '';
+                    const initDate = defaultDate || state.selectedDateStr;
+                    dom.eventDateInput.value = initDate;
+                    dom.eventEndDateInput.value = initDate;
+                    dom.eventAllDayInput.checked = false;
+                    dom.eventStartTimeInput.value = '10:00';
+                    dom.eventEndTimeInput.value = '11:00';
+                    dom.eventRepeatInput.value = 'none';
+                    dom.eventRepeatUntilInput.value = '';
+                }
+
+                updateFormDynamicUI();
+                dom.eventModal.classList.remove('hidden');
+                dom.eventModal.classList.add('flex');
+                setTimeout(() => dom.eventTitleInput.focus(), 50);
+            }
+
+            function closeEventModal() {
+                dom.eventModal.classList.add('hidden');
+                dom.eventModal.classList.remove('flex');
+            }
+
+            function updateFormDynamicUI() {
+                // 終日設定による時間欄の制御
+                if (dom.eventAllDayInput.checked) {
+                    dom.timeInputsContainer.classList.add('opacity-40', 'pointer-events-none');
+                } else {
+                    dom.timeInputsContainer.classList.remove('opacity-40', 'pointer-events-none');
+                }
+
+                // 複数日ヒントの表示
+                const startVal = dom.eventDateInput.value;
+                const endVal = dom.eventEndDateInput.value;
+                if (startVal && endVal && endVal > startVal) {
+                    const days = diffDaysBetweenKeys(startVal, endVal) + 1;
+                    dom.multiDayHint.textContent = `${days}日間の予定`;
+                    dom.multiDayHint.classList.remove('hidden');
+                } else {
+                    dom.multiDayHint.classList.add('hidden');
+                }
+
+                // 繰り返し終了日欄の制御
+                if (dom.eventRepeatInput.value !== 'none') {
+                    dom.repeatUntilContainer.classList.remove('opacity-40', 'pointer-events-none');
+                } else {
+                    dom.repeatUntilContainer.classList.add('opacity-40', 'pointer-events-none');
+                }
+            }
+
+            function openDeleteConfirmModal(eventObj) {
+                state.pendingDeleteId = eventObj.id;
+                dom.deleteTargetTitle.textContent = `「${eventObj.title}」を削除します。この操作は取り消せません。`;
+                dom.deleteConfirmModal.classList.remove('hidden');
+                dom.deleteConfirmModal.classList.add('flex');
+            }
+
+            function closeDeleteConfirmModal() {
+                state.pendingDeleteId = null;
+                dom.deleteConfirmModal.classList.add('hidden');
+                dom.deleteConfirmModal.classList.remove('flex');
+            }
+
+            // =========================================================================
+            // トースト通知
+            // =========================================================================
+            function showToast(message, type = 'success') {
+                const toast = document.createElement('div');
+                const bgClass = type === 'error'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900';
+
+                toast.className = `toast-enter pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium ${bgClass}`;
+                toast.innerHTML = `
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        ${type === 'error'
+                            ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
+                            : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>'
+                        }
+                    </svg>
+                    <span>${escapeHtml(message)}</span>
+                `;
+
+                dom.toastContainer.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(8px)';
+                    toast.style.transition = 'all 0.2s ease';
+                    setTimeout(() => toast.remove(), 220);
+                }, 2600);
+            }
+
+            // =========================================================================
+            // イベントリスナー登録
+            // =========================================================================
+            function bindEvents() {
+                // 前月へ
+                dom.prevMonthBtn.addEventListener('click', () => {
+                    state.currentMonth--;
+                    if (state.currentMonth < 0) {
+                        state.currentMonth = 11;
+                        state.currentYear--;
+                    }
+                    renderAll();
+                });
+
+                // 次月へ
+                dom.nextMonthBtn.addEventListener('click', () => {
+                    state.currentMonth++;
+                    if (state.currentMonth > 11) {
+                        state.currentMonth = 0;
+                        state.currentYear++;
+                    }
+                    renderAll();
+                });
+
+                // 今日へ移動
+                dom.todayBtn.addEventListener('click', () => {
+                    const now = new Date();
+                    state.currentYear = now.getFullYear();
+                    state.currentMonth = now.getMonth();
+                    state.selectedDateStr = formatDateKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+                    renderAll();
+                });
+
+                // ダークモード切替
+                dom.themeToggleBtn.addEventListener('click', () => {
+                    const isDark = document.documentElement.classList.toggle('dark');
+                    try {
+                        localStorage.setItem(STORAGE_THEME_KEY, isDark ? 'dark' : 'light');
+                    } catch (_) {}
+                });
+
+                // 新規予定モーダルを開く
+                dom.openAddModalBtn.addEventListener('click', () => openEventModal(null, state.selectedDateStr));
+                dom.addEventForSelectedBtn.addEventListener('click', () => openEventModal(null, state.selectedDateStr));
+
+                // 右側パネルのタブ切り替え（選択日の予定 / すべての予定）
+                dom.tabSelectedDayBtn.addEventListener('click', () => {
+                    state.activePanelTab = 'day';
+                    updatePanelTabsUI();
+                });
+                dom.tabAllEventsBtn.addEventListener('click', () => {
+                    state.activePanelTab = 'all';
+                    updatePanelTabsUI();
+                    renderAllEventsList();
+                });
+
+                // すべての予定一覧のフィルタ切り替え（すべて / 今日以降）
+                dom.filterAllBtn.addEventListener('click', () => {
+                    state.allEventsFilter = 'all';
+                    updatePanelTabsUI();
+                    renderAllEventsList();
+                });
+                dom.filterUpcomingBtn.addEventListener('click', () => {
+                    state.allEventsFilter = 'upcoming';
+                    updatePanelTabsUI();
+                    renderAllEventsList();
+                });
+
+                // モーダルを閉じる
+                dom.closeModalBtn.addEventListener('click', closeEventModal);
+                dom.cancelModalBtn.addEventListener('click', closeEventModal);
+                dom.eventModal.addEventListener('click', (e) => {
+                    if (e.target === dom.eventModal) closeEventModal();
+                });
+
+                // 終日・日付・繰り返し入力の変更監視
+                dom.eventAllDayInput.addEventListener('change', updateFormDynamicUI);
+                dom.eventDateInput.addEventListener('change', () => {
+                    if (!dom.eventEndDateInput.value || dom.eventEndDateInput.value < dom.eventDateInput.value) {
+                        dom.eventEndDateInput.value = dom.eventDateInput.value;
+                    }
+                    updateFormDynamicUI();
+                });
+                dom.eventEndDateInput.addEventListener('change', updateFormDynamicUI);
+                dom.eventRepeatInput.addEventListener('change', updateFormDynamicUI);
+
+                // フォーム送信（新規追加・更新）
+                dom.eventForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+
+                    const id = dom.eventIdInput.value;
+                    const title = dom.eventTitleInput.value.trim();
+                    const date = dom.eventDateInput.value;
+                    const endDate = dom.eventEndDateInput.value || date;
+                    const allDay = dom.eventAllDayInput.checked;
+                    const startTime = allDay ? '' : dom.eventStartTimeInput.value;
+                    const endTime = allDay ? '' : dom.eventEndTimeInput.value;
+                    const repeat = dom.eventRepeatInput.value || 'none';
+                    const repeatUntil = repeat !== 'none' ? dom.eventRepeatUntilInput.value : '';
+                    const categoryInput = dom.eventForm.querySelector('input[name="category"]:checked');
+                    const category = categoryInput ? categoryInput.value : 'work';
+                    const memo = dom.eventMemoInput.value.trim();
+
+                    // バリデーション
+                    if (!title) {
+                        dom.formErrorMsg.textContent = 'タイトルを入力してください。';
+                        dom.formErrorMsg.classList.remove('hidden');
+                        return;
+                    }
+                    if (!date) {
+                        dom.formErrorMsg.textContent = '開始日を選択してください。';
+                        dom.formErrorMsg.classList.remove('hidden');
+                        return;
+                    }
+                    if (endDate < date) {
+                        dom.formErrorMsg.textContent = '終了日は開始日以降の日付を指定してください。';
+                        dom.formErrorMsg.classList.remove('hidden');
+                        return;
+                    }
+                    if (!allDay && date === endDate && startTime && endTime && startTime > endTime) {
+                        dom.formErrorMsg.textContent = '終了時間は開始時間より後に設定してください。';
+                        dom.formErrorMsg.classList.remove('hidden');
+                        return;
+                    }
+                    if (repeat !== 'none' && repeatUntil && repeatUntil < date) {
+                        dom.formErrorMsg.textContent = '繰り返し終了日は開始日以降の日付を指定してください。';
+                        dom.formErrorMsg.classList.remove('hidden');
+                        return;
+                    }
+
+                    const payload = {
+                        title,
+                        date,
+                        endDate,
+                        allDay,
+                        startTime,
+                        endTime,
+                        repeat,
+                        repeatUntil,
+                        category,
+                        memo
+                    };
+
+                    if (id) {
+                        // 更新
+                        const idx = state.events.findIndex(ev => ev.id === id);
+                        if (idx !== -1) {
+                            state.events[idx] = { id, ...payload };
+                            saveEventsToStorage();
+                            showToast('予定を更新しました');
+                        }
+                    } else {
+                        // 新規追加
+                        state.events.push({
+                            id: generateId(),
+                            ...payload
+                        });
+                        saveEventsToStorage();
+                        showToast('予定を追加しました');
+                    }
+
+                    // 保存した日付を選択状態にし、必要なら月を移動
+                    const [y, m] = date.split('-').map(Number);
+                    state.currentYear = y;
+                    state.currentMonth = m - 1;
+                    state.selectedDateStr = date;
+
+                    closeEventModal();
+                    renderAll();
+                });
+
+                // 削除確認モーダル操作
+                dom.cancelDeleteBtn.addEventListener('click', closeDeleteConfirmModal);
+                dom.deleteConfirmModal.addEventListener('click', (e) => {
+                    if (e.target === dom.deleteConfirmModal) closeDeleteConfirmModal();
+                });
+                dom.confirmDeleteBtn.addEventListener('click', () => {
+                    if (state.pendingDeleteId) {
+                        state.events = state.events.filter(ev => ev.id !== state.pendingDeleteId);
+                        saveEventsToStorage();
+                        showToast('予定を削除しました');
+                        closeDeleteConfirmModal();
+                        renderAll();
+                    }
+                });
+
+                // 検索入力（デスクトップ・モバイル同期）
+                const handleSearch = (val) => {
+                    state.searchQuery = val;
+                    dom.searchInput.value = val;
+                    dom.mobileSearchInput.value = val;
+
+                    const hasVal = val.length > 0;
+                    dom.clearSearchBtn.classList.toggle('hidden', !hasVal);
+                    dom.mobileClearSearchBtn.classList.toggle('hidden', !hasVal);
+
+                    renderSearchResults();
+                };
+
+                dom.searchInput.addEventListener('input', (e) => handleSearch(e.target.value));
+                dom.mobileSearchInput.addEventListener('input', (e) => handleSearch(e.target.value));
+                dom.clearSearchBtn.addEventListener('click', () => handleSearch(''));
+                dom.mobileClearSearchBtn.addEventListener('click', () => handleSearch(''));
+
+                // Escキーでモーダルを閉じる
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        closeEventModal();
+                        closeDeleteConfirmModal();
+                    }
+                });
+            }
+
+            // =========================================================================
+            // 初期化処理
+            // =========================================================================
+            function init() {
+                // 保存済みテーマ、またはOSのダークモード設定を反映
+                let savedTheme = null;
+                try {
+                    savedTheme = localStorage.getItem(STORAGE_THEME_KEY);
+                } catch (_) {}
+
+                if (savedTheme === 'dark' || (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                }
+
+                applyBlueAppIcon();
+                bindEvents();
+                renderAll();
+            }
+
+            window.onload = init;
+        })();
+    </script>
+</body>
+</html>
